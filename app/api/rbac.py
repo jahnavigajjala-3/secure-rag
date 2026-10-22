@@ -5,7 +5,14 @@ import secrets
 
 from app.database.database import get_db
 from app.database.models import User, Role
-from app.schemas.rbac import UserCreate, UserResponse, RoleCreate, RoleResponse, UserCreateResponse
+from app.schemas.rbac import (
+    UserCreate,
+    UserResponse,
+    RoleCreate,
+    RoleResponse,
+    UserCreateResponse,
+    UserRolesUpdate,
+)
 from app.auth.dependencies import get_current_admin_user
 from app.auth.security import hash_password
 
@@ -18,43 +25,76 @@ def create_user(user_in: UserCreate, db: Session = Depends(get_db), current_admi
     Admin-only: create a user and optionally assign existing roles.
     If no password provided, a random password is generated and returned in the response.
     """
-    existing_user = db.query(User).filter(User.username == user_in.username).first()
-    if existing_user:
+    # Auto-derive unique username if not provided
+    username = (user_in.username or "").strip()
+    if not username:
+        if user_in.email and "@" in user_in.email:
+            base_user = user_in.email.split("@")[0].replace(".", "_").replace("-", "_")
+        elif user_in.full_name:
+            base_user = user_in.full_name.lower().replace(" ", "_")
+        else:
+            base_user = f"emp_{secrets.token_hex(4)}"
+        
+        candidate = base_user
+        idx = 1
+        while db.query(User).filter(User.username == candidate).first():
+            candidate = f"{base_user}_{idx}"
+            idx += 1
+        username = candidate
+    else:
+        existing_user = db.query(User).filter(User.username == username).first()
+        if existing_user:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"User with username '{username}' already exists."
+            )
+
+    email = (user_in.email or f"{username}@example.com").strip().lower()
+    existing_email = db.query(User).filter(User.email == email).first()
+    if existing_email:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"User with username '{user_in.username}' already exists."
+            detail=f"User with email '{email}' already exists."
         )
 
-    email = (user_in.email or f"{user_in.username}@example.com").strip().lower()
     # determine password
     plaintext_password: Optional[str] = None
     if user_in.password and user_in.password.strip():
-        plaintext_password = user_in.password
+        plaintext_password = user_in.password.strip()
     else:
-        # generate a secure random temporary password
         plaintext_password = secrets.token_urlsafe(8)
 
     new_user = User(
-        username=user_in.username,
+        name=(user_in.full_name or username).strip(),
+        username=username,
         email=email,
-        full_name=user_in.full_name or user_in.username,
+        full_name=(user_in.full_name or username).strip(),
         password_hash=hash_password(plaintext_password),
         is_active=True,
     )
 
-    # attach roles by id if provided
+    # attach roles by id or name if provided
     if user_in.role_ids:
         for rid in user_in.role_ids:
-            role = db.query(Role).filter(Role.id == rid).first()
+            role = db.query(Role).filter((Role.id == rid) | (Role.name == rid)).first()
             if role and role not in new_user.roles:
                 new_user.roles.append(role)
+
+    # If no roles specified, default to employee role
+    if not new_user.roles:
+        default_employee_role = db.query(Role).filter(Role.name == "employee").first()
+        if not default_employee_role:
+            default_employee_role = Role(name="employee")
+            db.add(default_employee_role)
+            db.commit()
+            db.refresh(default_employee_role)
+        new_user.roles.append(default_employee_role)
 
     db.add(new_user)
     db.commit()
     db.refresh(new_user)
 
-    # build response including returned plaintext password for admin to copy/send
-    resp = UserCreateResponse.from_orm(new_user)
+    resp = UserCreateResponse.model_validate(new_user)
     resp.plaintext_password = plaintext_password
     return resp
 
@@ -156,3 +196,64 @@ def remove_role_from_user(user_id: str, role_id: str, db: Session = Depends(get_
     db.commit()
     db.refresh(user)
     return user
+
+
+@router.put("/users/{user_id}/roles", response_model=UserResponse)
+def update_user_roles(
+    user_id: str,
+    payload: UserRolesUpdate,
+    db: Session = Depends(get_db),
+    current_admin: User = Depends(get_current_admin_user),
+):
+    """
+    Admin-only: atomically update all roles assigned to a user.
+    """
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"User with id '{user_id}' not found."
+        )
+
+    matched_roles = []
+    for rid in payload.role_ids:
+        role = db.query(Role).filter((Role.id == rid) | (Role.name == rid)).first()
+        if not role:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Role '{rid}' not found."
+            )
+        if role not in matched_roles:
+            matched_roles.append(role)
+
+    user.roles = matched_roles
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+@router.delete("/roles/{role_id}", status_code=status.HTTP_200_OK)
+def delete_role(
+    role_id: str,
+    db: Session = Depends(get_db),
+    current_admin: User = Depends(get_current_admin_user),
+):
+    """
+    Admin-only: delete a custom role if not a protected system role ('admin', 'employee').
+    """
+    role = db.query(Role).filter((Role.id == role_id) | (Role.name == role_id)).first()
+    if not role:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Role '{role_id}' not found."
+        )
+
+    if role.name.lower() in {"admin", "employee"}:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"System role '{role.name}' cannot be deleted."
+        )
+
+    db.delete(role)
+    db.commit()
+    return {"message": f"Role '{role.name}' deleted successfully."}
