@@ -1,29 +1,56 @@
-# Multi-stage Dockerfile for SecureRAG FastAPI Backend
-
-FROM python:3.11-slim as base
+# ─── Stage 1: dependency layer ───────────────────────────────────────────────
+FROM python:3.11-slim AS deps
 
 WORKDIR /app
 
-# Prevent Python from writing .pyc files and enable unbuffered output
-ENV PYTHONDONTWRITEBYTECODE=1
-ENV PYTHONUNBUFFERED=1
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
 
-# Install system dependencies required for psycopg / build tools
+# System libs needed for psycopg (binary), bcrypt, build tools
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential \
-    libpq-dev \
-    curl \
+        build-essential \
+        libpq-dev \
+        curl \
     && rm -rf /var/lib/apt/lists/*
 
-# Install Python dependencies
-COPY requirements.txt /app/
-RUN pip install --no-cache-dir -r requirements.txt
+COPY requirements.txt .
+RUN pip install --upgrade pip && pip install --no-cache-dir -r requirements.txt
 
-# Copy application source code
-COPY . /app/
 
-# Expose backend port
-EXPOSE 8000
+# ─── Stage 2: production image ────────────────────────────────────────────────
+FROM python:3.11-slim AS final
 
-# Run Uvicorn server in production
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+WORKDIR /app
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PORT=9000 \
+    APP_ENV=production
+
+# Only runtime libs needed (libpq for psycopg, curl for healthcheck)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        libpq-dev \
+        curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy installed packages from dep stage
+COPY --from=deps /usr/local/lib/python3.11 /usr/local/lib/python3.11
+COPY --from=deps /usr/local/bin /usr/local/bin
+
+# Non-root user for security
+RUN addgroup --system appgroup && adduser --system --ingroup appgroup appuser
+
+# Copy application source
+COPY --chown=appuser:appgroup . /app/
+
+# Remove local venv if accidentally included via build context
+RUN rm -rf /app/.venv
+
+USER appuser
+
+EXPOSE ${PORT}
+
+HEALTHCHECK --interval=30s --timeout=10s --start-period=15s --retries=3 \
+  CMD curl -f http://localhost:${PORT}/health || exit 1
+
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT}"]
