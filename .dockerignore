@@ -1,0 +1,45 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.pyw
+*.pyz
+.Python
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Test & coverage
+.pytest_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# IDE / editor
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Environment & secrets — never bake into image
+.env
+.env.*
+!.env.example
+
+# Git
+.git/
+.gitignore
+
+# Data & uploads (mounted as volumes in production)
+data/
+
+# Frontend build — backend doesn't need it
+frontend/node_modules/
+frontend/dist/
+
+# Build artifacts
+dist/
+build/
