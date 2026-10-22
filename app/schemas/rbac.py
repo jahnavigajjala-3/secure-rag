@@ -15,11 +15,15 @@ class RoleResponse(BaseModel):
 
 
 class UserCreate(BaseModel):
-    username: str
+    username: Optional[str] = None
     email: Optional[str] = None
     full_name: Optional[str] = None
     password: Optional[str] = None
     role_ids: Optional[List[str]] = None
+
+
+class UserRolesUpdate(BaseModel):
+    role_ids: List[str]
 
 
 class UserResponse(BaseModel):
