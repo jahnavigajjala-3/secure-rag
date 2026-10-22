@@ -120,12 +120,16 @@ def register(request: RegisterRequest, db: Session = Depends(get_db), http_reque
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Full name is required.")
 
     requested_role = str(request.account_type or "employee").strip().lower()
-    admin_key = request.admin_access_key
-    if requested_role == "admin":
-        if not admin_key or admin_key != get_admin_signup_key():
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Invalid administrator access key.")
-    else:
-        requested_role = "employee"
+    admin_key = (request.admin_access_key or "").strip()
+
+    if requested_role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Employee self-registration is disabled. Employee accounts must be provisioned directly by an administrator.",
+        )
+
+    if not admin_key or admin_key != get_admin_signup_key():
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Invalid administrator access key.")
 
     email_clean = request.email.strip().lower()
     if "@" not in email_clean or "." not in email_clean:
