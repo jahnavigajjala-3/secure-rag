@@ -32,7 +32,7 @@ export default function LoginPage() {
       if (user.role === 'admin') {
         navigate('/admin/dashboard', { replace: true });
       } else {
-        navigate('/app/dashboard', { replace: true });
+        navigate('/employee/dashboard', { replace: true });
       }
     } catch (requestError) {
       const apiError = requestError as ApiError;
@@ -85,12 +85,17 @@ export default function LoginPage() {
             </Button>
           </form>
 
-          <p className="mt-5 text-center text-sm text-slate-600">
-            Need an account?{' '}
-            <Link to="/register" className="font-medium text-blue-700 hover:text-blue-800">
-              Create one
-            </Link>
-          </p>
+          <div className="mt-5 space-y-2 text-center text-xs text-slate-500">
+            <p>
+              Are you an administrator?{' '}
+              <Link to="/register" className="font-medium text-blue-700 hover:text-blue-800">
+                Register with Invite Key
+              </Link>
+            </p>
+            <p className="text-slate-400">
+              Employee accounts are provisioned directly by system administrators.
+            </p>
+          </div>
         </CardContent>
       </Card>
     </div>
