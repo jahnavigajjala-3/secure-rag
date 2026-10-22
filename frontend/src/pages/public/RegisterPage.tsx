@@ -16,7 +16,7 @@ export default function RegisterPage() {
     email: '',
     password: '',
     confirm_password: '',
-    account_type: 'employee',
+    account_type: 'admin',
     admin_access_key: '',
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -32,6 +32,11 @@ export default function RegisterPage() {
 
     if (!form.name.trim() || !form.email.trim() || !form.password || !form.confirm_password) {
       setError('Full name, email, password, and confirmation are required.');
+      return;
+    }
+
+    if (!form.admin_access_key.trim()) {
+      setError('An Administrator Invitation Key is required to create an admin account.');
       return;
     }
 
@@ -53,8 +58,8 @@ export default function RegisterPage() {
         email: form.email.trim().toLowerCase(),
         password: form.password,
         confirm_password: form.confirm_password,
-        account_type: form.account_type as 'employee' | 'admin',
-        admin_access_key: form.admin_access_key || undefined,
+        account_type: 'admin',
+        admin_access_key: form.admin_access_key.trim(),
       });
       navigate('/login', { replace: true });
     } catch (requestError) {
@@ -69,10 +74,17 @@ export default function RegisterPage() {
     <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-12">
       <Card className="w-full max-w-lg">
         <CardHeader>
-          <CardTitle>Create an account</CardTitle>
-          <CardDescription>Register as an employee, or as an admin if you have an invitation key.</CardDescription>
+          <CardTitle>Administrator Registration</CardTitle>
+          <CardDescription>
+            Register as an environment administrator using your organization's invite key.
+          </CardDescription>
         </CardHeader>
         <CardContent>
+          {/* Employee notice */}
+          <div className="mb-5 rounded-lg bg-amber-50 border border-amber-200 p-3 text-xs text-amber-800">
+            <strong>Employee Notice:</strong> Self-registration is disabled for employees. Your account must be created directly by an administrator.
+          </div>
+
           <form className="space-y-5" onSubmit={handleSubmit}>
             {error ? <Alert>{error}</Alert> : null}
 
@@ -88,13 +100,13 @@ export default function RegisterPage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
+              <Label htmlFor="email">Admin email</Label>
               <Input
                 id="email"
                 type="email"
                 value={form.email}
                 onChange={(event) => handleChange('email', event.target.value)}
-                placeholder="alex@company.com"
+                placeholder="admin@company.com"
                 disabled={isSubmitting}
               />
             </div>
@@ -125,53 +137,22 @@ export default function RegisterPage() {
               </div>
             </div>
 
-            {/* Account type selector */}
             <div className="space-y-2">
-              <Label>Account type</Label>
-              <div className="flex gap-3">
-                <button
-                  type="button"
-                  onClick={() => handleChange('account_type', 'employee')}
-                  disabled={isSubmitting}
-                  className={`flex-1 rounded-lg border py-2 text-sm font-medium transition-colors ${
-                    form.account_type === 'employee'
-                      ? 'border-blue-600 bg-blue-50 text-blue-700'
-                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                  }`}
-                >
-                  Employee
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleChange('account_type', 'admin')}
-                  disabled={isSubmitting}
-                  className={`flex-1 rounded-lg border py-2 text-sm font-medium transition-colors ${
-                    form.account_type === 'admin'
-                      ? 'border-blue-600 bg-blue-50 text-blue-700'
-                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                  }`}
-                >
-                  Admin
-                </button>
-              </div>
+              <Label htmlFor="admin_access_key">Administrator Invitation Key</Label>
+              <Input
+                id="admin_access_key"
+                value={form.admin_access_key}
+                onChange={(event) => handleChange('admin_access_key', event.target.value)}
+                placeholder="Enter admin invitation key"
+                disabled={isSubmitting}
+              />
+              <p className="text-xs text-slate-500">
+                Required to bootstrap administrator privileges.
+              </p>
             </div>
 
-            {/* Admin key — only shown when Admin is selected */}
-            {form.account_type === 'admin' && (
-              <div className="space-y-2">
-                <Label htmlFor="admin_access_key">Admin invitation key</Label>
-                <Input
-                  id="admin_access_key"
-                  value={form.admin_access_key}
-                  onChange={(event) => handleChange('admin_access_key', event.target.value)}
-                  placeholder="Enter your admin invitation key"
-                  disabled={isSubmitting}
-                />
-              </div>
-            )}
-
             <Button type="submit" className="w-full" disabled={isSubmitting}>
-              {isSubmitting ? 'Creating account…' : 'Create account'}
+              {isSubmitting ? 'Creating admin account…' : 'Create Admin Account'}
             </Button>
           </form>
 
