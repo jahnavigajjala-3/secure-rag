@@ -1,0 +1,25 @@
+# Node
+node_modules/
+npm-debug.log*
+yarn-error.log
+
+# Built output (rebuilt inside Docker)
+dist/
+
+# IDE
+.vscode/
+.idea/
+
+# Env files — never bake secrets into image
+.env
+.env.*
+!.env.example
+
+# Test
+*.test.ts
+*.spec.ts
+coverage/
+
+# Git
+.git/
+.gitignore
