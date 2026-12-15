@@ -72,3 +72,27 @@ def test_public_signup_cannot_create_admin():
     assert res.status_code == 201
     user = client.post("/auth/login", json={"email": email, "password": "password123"}).json()["user"]
     assert user["role"] == "employee"
+
+
+def test_admin_can_list_audit_logs_with_parsed_metadata():
+    init_db()
+    seed_dev_users()
+    marker = f"audit_{uuid.uuid4().hex[:8]}@company.com"
+
+    # Generate a failed-login audit row that carries JSON metadata.
+    assert client.post("/auth/login", json={"email": marker, "password": "wrong"}).status_code == 401
+
+    token = client.post("/auth/login", json={"email": DEV_ADMIN_EMAIL, "password": DEV_ADMIN_PASSWORD}).json()["access_token"]
+    res = client.get(
+        "/admin/audit-logs",
+        params={"action": "AUTH_LOGIN_FAILURE", "limit": 200},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["total"] >= 1
+
+    entry = next(item for item in body["items"] if item["metadata"].get("email") == marker)
+    assert isinstance(entry["metadata"], dict)
+    assert entry["metadata"]["reason"] == "invalid_credentials"
+    assert entry["status"] == "FAILURE"
