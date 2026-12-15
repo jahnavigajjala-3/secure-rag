@@ -23,7 +23,8 @@ def get_user_accessible_document_ids(user: User, db: Session) -> List[str]:
     Query PostgreSQL to find all document_ids the user has permission to read.
     Superusers or admins with the 'admin' role get access to all documents.
     """
-    user_role_names = [r.name for r in user.roles]
+    # Same case-insensitive check as get_current_admin_user, so the API and retrieval agree on who is an admin.
+    user_role_names = {r.name.lower() for r in user.roles}
 
     if "admin" in user_role_names:
         docs = db.query(Document.id).filter(Document.status != "FAILED").all()
