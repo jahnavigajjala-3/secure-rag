@@ -1,3 +1,4 @@
+import logging
 import os
 import re
 import time
@@ -5,7 +6,11 @@ from typing import List, Dict, Any, Optional
 from dotenv import load_dotenv
 from google import genai
 
+from app.config import settings
+
 load_dotenv()
+
+logger = logging.getLogger(__name__)
 
 _client = None
 
@@ -21,7 +26,7 @@ def get_genai_client() -> Optional[genai.Client]:
         try:
             _client = genai.Client(api_key=api_key)
         except Exception as e:
-            print(f"Warning: Failed to initialize Gemini client: {e}")
+            logger.warning("Failed to initialize Gemini client: %s", e)
             return None
     return _client
 
@@ -57,7 +62,7 @@ Question:
         for attempt in range(1, max_retries + 1):
             try:
                 interaction = client.models.generate_content(
-                    model="gemini-3.8-flash",
+                    model=settings.GEMINI_MODEL,
                     contents=prompt,
                 )
                 answer = getattr(interaction, "text", None) or str(interaction)
@@ -65,11 +70,17 @@ Question:
             except Exception as e:
                 # transient failures: retry with exponential backoff
                 if attempt < max_retries:
-                    print(f"Gemini call failed (attempt {attempt}/{max_retries}): {e}. Retrying in {backoff}s...")
+                    logger.warning(
+                        "Gemini call failed (model=%s, attempt %d/%d): %s. Retrying in %.1fs...",
+                        settings.GEMINI_MODEL, attempt, max_retries, e, backoff,
+                    )
                     time.sleep(backoff)
                     backoff *= 2
                     continue
-                print(f"Warning: Gemini API call failed ({e}). Falling back to grounded context synthesis.")
+                logger.error(
+                    "Gemini API call failed (model=%s): %s. Returning fallback message.",
+                    settings.GEMINI_MODEL, e,
+                )
 
     # Clean fallback: don't dump raw chunk text to the user. Show a clear message
     # so the UI doesn't display confusing retrieved content as the "answer".

@@ -146,7 +146,7 @@ def run_naive_rag(query: str, top_k: int = 5, distance_threshold: float = 1.2) -
 
     context_list = [c["text"] for c in retrieved_chunks]
     
-    print("\n--- Generation (Gemini 3.6 Flash via Interactions API) ---")
+    print(f"\n--- Generation ({settings.GEMINI_MODEL}) ---")
     answer = generate_answer(query, context_list)
     print(f"Answer:\n{answer}\n")
     

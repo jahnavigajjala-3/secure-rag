@@ -43,6 +43,7 @@ class Settings:
         self.CHROMA_HOST = os.getenv("CHROMA_HOST", "localhost")
         self.CHROMA_PORT = int(os.getenv("CHROMA_PORT", "8000"))
         self.GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+        self.GEMINI_MODEL = (os.getenv("GEMINI_MODEL") or "gemini-2.5-flash").strip()
         self.EMBEDDING_DIMENSION = int(os.getenv("EMBEDDING_DIMENSION") or "384")
         self.UPLOAD_DIRECTORY = Path(os.getenv("UPLOAD_DIRECTORY", "./data/documents")).resolve()
 
