@@ -1,3 +1,4 @@
+import json
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -9,6 +10,17 @@ from app.database.database import get_db
 from app.database.models import AuditLog, User
 
 router = APIRouter(prefix="/admin", tags=["Admin Audit Logs"])
+
+
+def _parse_metadata(raw: Optional[str]) -> dict:
+    """The metadata column stores a JSON string; return it as an object."""
+    if not raw:
+        return {}
+    try:
+        value = json.loads(raw)
+    except (TypeError, ValueError):
+        return {}
+    return value if isinstance(value, dict) else {}
 
 
 @router.get("/audit-logs")
@@ -45,7 +57,7 @@ def list_audit_logs(
                 "resource_type": row.resource_type,
                 "resource_id": row.resource_id,
                 "status": row.status,
-                "metadata": row.metadata,
+                "metadata": _parse_metadata(row.audit_metadata),
                 "ip_address": row.ip_address,
                 "user_agent": row.user_agent,
                 "created_at": row.created_at.isoformat() if row.created_at else None,
