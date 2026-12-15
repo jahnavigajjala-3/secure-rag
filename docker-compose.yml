@@ -37,6 +37,7 @@ services:
       ADMIN_SIGNUP_KEY: ${ADMIN_SIGNUP_KEY:-secure_rag_admin_invite_2026}
       ADMIN_INVITATION_CODE: ${ADMIN_SIGNUP_KEY:-secure_rag_admin_invite_2026}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
       ALLOWED_ORIGINS: "http://localhost:5173,http://localhost:80,http://frontend"
     depends_on:
       postgres:

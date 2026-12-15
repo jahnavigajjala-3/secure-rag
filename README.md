@@ -51,14 +51,15 @@ docker-compose up --build
 - `POST /api/documents/upload` — Upload documents for ingestion and RBAC metadata (see [app/api/documents.py](app/api/documents.py#L1)).
 
 ## Environment variables
-- `GEMINI_API_KEY` — Google Gemini API key (required to use Gemini). If not present, the backend uses a grounded local fallback.
+- `GEMINI_API_KEY` — Google Gemini API key (required to use Gemini). If not present, the backend returns a "model unavailable" message.
+- `GEMINI_MODEL` — Gemini model name (default `gemini-2.5-flash`).
 - `DATABASE_URL` — SQLAlchemy DB URL.
 - `VITE_API_BASE_URL` — Backend URL used by the frontend (default in `.env` is `http://localhost:9000`).
 - `ADMIN_SIGNUP_KEY`, `ADMIN_INVITATION_CODE` — admin bootstrap secrets used by the app.
 - `ALLOWED_ORIGINS` — comma separated list of allowed origin URLs for CORS.
 
 ## Generation & model notes
-- The generator logic lives in [app/generation/generator.py](app/generation/generator.py#L1). It currently calls Gemini using the model `gemini-3.8-flash` when `GEMINI_API_KEY` is configured. If the model call fails (rate limits, unavailable model), the code falls back to a concise, grounded summary plus relevant excerpts.
+- The generator logic lives in [app/generation/generator.py](app/generation/generator.py#L1). It calls Gemini using the model named in `GEMINI_MODEL` (default `gemini-2.5-flash`) when `GEMINI_API_KEY` is configured. If the model call fails (rate limits, unavailable model), the code falls back to a concise, grounded summary plus relevant excerpts.
 - To change the LLM model or move to the Interactions API, update `app/generation/generator.py`. Adding retry/backoff around the model call is recommended to handle transient 503/UNAVAILABLE errors.
 
 ## Testing
